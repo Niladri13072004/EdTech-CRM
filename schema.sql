@@ -163,4 +163,11 @@ ALTER TABLE public.inquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inquiry_notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inquiry_activities ENABLE ROW LEVEL SECURITY;
 
+CREATE TABLE IF NOT EXISTS public.revoked_sessions (
+  token_id uuid PRIMARY KEY,
+  expires_at timestamptz NOT NULL
+);
+ALTER TABLE public.revoked_sessions ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS revoked_sessions_expiry_idx ON public.revoked_sessions (expires_at);
+
 COMMIT;

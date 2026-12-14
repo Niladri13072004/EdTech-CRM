@@ -39,7 +39,7 @@ export function createAuthService({ admins, tokenService, revocationList, bcrypt
    */
   async function authenticate(token) {
     const claims = tokenService.verify(token);
-    if (revocationList.isRevoked(claims.jti)) {
+    if (await revocationList.isRevoked(claims.jti)) {
       throw new AppError(401, 'TOKEN_REVOKED', 'You have signed out. Please sign in again.');
     }
     const admin = await admins.findById(claims.sub);
@@ -48,15 +48,16 @@ export function createAuthService({ admins, tokenService, revocationList, bcrypt
   }
 
   /** Revokes the token if it is still valid; silently ignores bad tokens. */
-  function logout(token) {
+  async function logout(token) {
     if (!token) return false;
+    let claims;
     try {
-      const claims = tokenService.verify(token);
-      revocationList.revoke(claims.jti, claims.expiresAt);
-      return true;
+      claims = tokenService.verify(token);
     } catch {
       return false;
     }
+    await revocationList.revoke(claims.jti, claims.expiresAt);
+    return true;
   }
 
   return { login, authenticate, logout };

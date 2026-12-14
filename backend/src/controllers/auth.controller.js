@@ -16,8 +16,8 @@ export function createAuthController({ authService, cookie }) {
     },
 
     /** POST /api/auth/logout — revokes the token (if valid) and clears the cookie. Idempotent. */
-    logout(req, res) {
-      authService.logout(readAuthCookie(req, cookie));
+    async logout(req, res) {
+      await authService.logout(readAuthCookie(req, cookie));
       clearAuthCookie(res, cookie);
       res.set('Cache-Control', 'no-store').json({ success: true, message: 'Signed out.' });
     },

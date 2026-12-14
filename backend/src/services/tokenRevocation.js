@@ -34,3 +34,23 @@ export function createTokenRevocationList({ now = () => Date.now() } = {}) {
     },
   };
 }
+
+export function createDatabaseRevocations(sequelize) {
+  return {
+    async revoke(tokenId, expiresAt) {
+      await sequelize.query(
+        `WITH expired AS (DELETE FROM public.revoked_sessions WHERE expires_at <= now())
+         INSERT INTO public.revoked_sessions (token_id, expires_at)
+         VALUES ($1, $2) ON CONFLICT (token_id) DO NOTHING`,
+        { bind: [tokenId, expiresAt] },
+      );
+    },
+    async isRevoked(tokenId) {
+      const [rows] = await sequelize.query(
+        'SELECT 1 FROM public.revoked_sessions WHERE token_id = $1 AND expires_at > now()',
+        { bind: [tokenId] },
+      );
+      return rows.length > 0;
+    },
+  };
+}

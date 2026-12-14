@@ -122,7 +122,7 @@ In production, Vercel serves the pages and forwards `/api/*` requests to Render.
 - **`inquiry_notes`**: internal note body, owning `inquiry_id` (cascade-deleted with the inquiry), optional `admin_id` (set null if the admin is deleted), author email snapshot, and `created_at`.
 - **`inquiry_activities`**: event type, summary, owning `inquiry_id` (cascade-deleted with the inquiry), optional `admin_id` (set null if the admin is deleted), optional actor email snapshot, and `created_at`. Activity rows are used for the detail timeline; database permissions do not enforce append-only behavior.
 - **Indexes:** creation date, category + date, and user type + date.
-- **Row Level Security** is enabled with no policies, so Supabase's public REST API cannot read any of the four tables. The backend connects as the table owner and is unaffected.
+- **Row Level Security** is enabled with no policies, so Supabase's public REST API cannot read any of the five tables. The backend connects as the table owner and is unaffected.
 
 ---
 
@@ -423,7 +423,7 @@ In production the cookie is `Secure`, `HttpOnly`, `SameSite=Strict` and `__Host-
 
 **Checks completed:** the deployed Render API returned a healthy response, including through the Vercel `/api` proxy, and the Render startup log confirmed a certificate-verified Supabase database connection. This confirms basic service and database connectivity, not the full production workflow.
 
-**Still to verify:** inspect all four tables and RLS settings on the deployed project; test admin creation, login, session restoration, logout and session expiry; submit an inquiry; test notes, assignment, follow-up updates and activity history; and confirm persisted records remain available after a Render restart. A deployment should not be described as fully smoke-tested until these flows are checked against production.
+**Still to verify:** inspect all five tables and RLS settings on the deployed project; test admin creation, login, session restoration, logout and session expiry; submit an inquiry; test notes, assignment, follow-up updates and activity history; and confirm persisted records remain available after a Render restart. A deployment should not be described as fully smoke-tested until these flows are checked against production.
 
 ---
 
@@ -450,7 +450,7 @@ In production the cookie is `Secure`, `HttpOnly`, `SameSite=Strict` and `__Host-
 
 - **Deployment status:** basic deployed API health and Supabase connectivity have been checked. The complete administrator and inquiry workflow listed in section 10 has not been recorded as smoke-tested.
 - **Schema checker scope:** `db:check` checks tables, columns, supported PostgreSQL types, nullability, and RLS. It does not fully compare foreign keys, unique/check constraints, index definitions, or default expressions, and unsupported Sequelize types are skipped.
-- **Single instance:** logout revocation and rate limits use in-memory stores. Restarting clears revoked-token records, so a logged-out token may work again until expiry (at most `JWT_EXPIRES_IN`); multiple instances do not share revocations or rate-limit counters. A shared store is needed if the service scales beyond one instance.
+- Apply schema.sql before upgrading the API. Logout records persist in revoked_sessions across restarts. Rate limits still reset on restart and are local to each instance.
 - **Activity timeline is not a database-enforced audit log:** application code only inserts activity rows, but the database role and schema do not prevent UPDATE or DELETE. Inquiry deletion also cascades to its notes and activities. Restricting database permissions or adding enforcement is a separate hardening step.
 - **One role:** there is a single admin role, so admin management (password change, deletion) is done through the scripts or the database.
 - **Summary totals are unfiltered:** the summary cards and chart always cover all inquiries; only the table follows the filters.

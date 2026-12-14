@@ -5,7 +5,7 @@ import { ConfigError, loadConfig, loadDotenv } from './config/env.js';
 import { createAdminRepository } from './services/admin.repository.js';
 import { createAuthService } from './services/auth.service.js';
 import { createInquiryService } from './services/inquiry.service.js';
-import { createTokenRevocationList } from './services/tokenRevocation.js';
+import { createDatabaseRevocations } from './services/tokenRevocation.js';
 import { createTokenService } from './utils/jwt.js';
 import { createLogger } from './utils/logger.js';
 
@@ -56,7 +56,7 @@ async function main() {
     authService: createAuthService({
       admins: createAdminRepository(db.models.Admin),
       tokenService: createTokenService(config.jwt),
-      revocationList: createTokenRevocationList(),
+      revocationList: createDatabaseRevocations(db.sequelize),
       bcryptRounds: config.auth.bcryptRounds,
     }),
   };
