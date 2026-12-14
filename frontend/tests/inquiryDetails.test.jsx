@@ -221,6 +221,67 @@ describe('inquiry details drawer', () => {
     );
   });
 
+  it('refreshes the timeline and assigned admin after saving', async () => {
+    const { user } = renderApp('/admin/dashboard');
+    await openDetails(user);
+    vi.mocked(getInquiry).mockResolvedValue(
+      detail({
+        assignedAdminId: ADMIN.id,
+        assignedAdmin: ADMIN,
+        activities: [
+          {
+            id: 'assigned',
+            type: 'assignment',
+            summary: 'Assigned to staff.',
+            createdAt: '2026-10-01T13:00:00Z',
+          },
+        ],
+      }),
+    );
+    await user.selectOptions(screen.getByLabelText('Assign to'), ADMIN.id);
+    await user.click(screen.getByRole('button', { name: 'Save follow-up' }));
+    expect(await screen.findByText('Assigned to staff.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Assign to')).toHaveValue(ADMIN.id);
+  });
+
+  it('does not reopen a drawer when a save completes after closing', async () => {
+    let resolveSave;
+    vi.mocked(updateInquiry).mockReturnValue(
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+    const { user } = renderApp('/admin/dashboard');
+    await openDetails(user);
+    await user.click(screen.getByRole('button', { name: 'Save follow-up' }));
+    await user.click(screen.getByRole('button', { name: 'Close inquiry details' }));
+    resolveSave(detail());
+    await waitFor(() => expect(getInquiry).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the newly opened inquiry when a prior save finishes late', async () => {
+    let resolveSave;
+    vi.mocked(updateInquiry).mockReturnValue(
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+    vi.mocked(listInquiries).mockResolvedValue(
+      pageOf([row(), row({ id: OTHER_ID, name: 'Second Person' })]),
+    );
+    const { user } = renderApp('/admin/dashboard');
+    await openDetails(user);
+    await user.click(screen.getByRole('button', { name: 'Save follow-up' }));
+    await user.click(screen.getByRole('button', { name: 'Close inquiry details' }));
+    vi.mocked(getInquiry).mockResolvedValue(detail({ id: OTHER_ID, name: 'Second Person' }));
+    await user.click(await screen.findByRole('row', { name: /Open details for Second Person/i }));
+    expect(await screen.findByRole('dialog', { name: /Second Person/i })).toBeInTheDocument();
+    resolveSave(detail());
+    await waitFor(() => expect(getInquiry).toHaveBeenCalledTimes(3));
+    expect(screen.getByRole('dialog', { name: /Second Person/i })).toBeInTheDocument();
+  });
+
   it('renders the activity timeline chronologically', async () => {
     vi.mocked(getInquiry).mockResolvedValue(
       detail({

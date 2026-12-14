@@ -61,31 +61,29 @@ export function createInquiryService({
   async function createInquiry(input) {
     const values = pickCreatable(input);
 
-    if (duplicateWindowMs <= 0) {
-      const inquiry = await Inquiry.create(values, { fields: [...CREATABLE_FIELDS] });
-      return { inquiry, created: true };
-    }
-
     return sequelize.transaction(async (transaction) => {
       // Serialise identical submissions (double clicks, client retries) so the
       // check-then-insert below cannot race. The lock is held until commit.
-      await sequelize.query('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))', {
-        replacements: { key: JSON.stringify(CREATABLE_FIELDS.map((field) => values[field])) },
-        transaction,
-      });
+      if (duplicateWindowMs > 0) {
+        await sequelize.query('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))', {
+          replacements: { key: JSON.stringify(CREATABLE_FIELDS.map((field) => values[field])) },
+          transaction,
+        });
 
-      const existing = await Inquiry.findOne({
-        attributes: ['id'],
-        where: {
-          ...values,
-          createdAt: { [Op.gte]: new Date(Date.now() - duplicateWindowMs) },
-        },
-        order: [['createdAt', 'DESC']],
-        transaction,
-      });
-      if (existing) return { inquiry: existing, created: false };
+        const existing = await Inquiry.findOne({
+          attributes: ['id'],
+          where: {
+            ...values,
+            createdAt: { [Op.gte]: new Date(Date.now() - duplicateWindowMs) },
+          },
+          order: [['createdAt', 'DESC']],
+          transaction,
+        });
+        if (existing) return { inquiry: existing, created: false };
+      }
 
       const inquiry = await Inquiry.create(values, { fields: [...CREATABLE_FIELDS], transaction });
+      await recordActivity(inquiry.id, 'received', 'Inquiry received.', null, transaction);
       return { inquiry, created: true };
     });
   }

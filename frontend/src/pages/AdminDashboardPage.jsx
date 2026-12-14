@@ -340,6 +340,7 @@ export function AdminDashboardPage() {
 
       {selectedId && (
         <InquiryDetailsDrawer
+          key={selectedId}
           inquiryId={selectedId}
           onClose={() => setSelectedId(null)}
           onChanged={handleDetailChanged}

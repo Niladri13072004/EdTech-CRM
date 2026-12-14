@@ -82,6 +82,14 @@ export function InquiryDetailsDrawer({ inquiryId, onClose, onChanged, onNotice }
   const dialogRef = useRef(null);
   const headingRef = useRef(null);
   const previousFocus = useRef(null);
+  const active = useRef(true);
+
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     previousFocus.current = document.activeElement;
@@ -194,12 +202,14 @@ export function InquiryDetailsDrawer({ inquiryId, onClose, onChanged, onNotice }
     setSaving(true);
     setActionError(null);
     try {
-      const updated = await updateInquiry(inquiryId, {
+      await updateInquiry(inquiryId, {
         status: form.status,
         assignedAdminId: form.assignedAdminId || null,
         followUpDate: form.followUpDate || null,
         followUpOutcome: form.followUpOutcome.trim() || null,
       });
+      const updated = await getInquiry(inquiryId);
+      if (!active.current) return;
       applyUpdated(updated);
       onNotice?.({ variant: 'success', text: 'Inquiry updated.' });
     } catch (error) {

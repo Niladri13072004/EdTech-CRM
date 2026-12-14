@@ -32,6 +32,7 @@ function buildApp(database, envOverrides = {}) {
   const inquiryService = createInquiryService({
     sequelize: database.sequelize,
     Inquiry: database.models.Inquiry,
+    InquiryActivity: database.models.InquiryActivity,
     duplicateWindowMs: config.inquiries.duplicateWindowMs,
   });
   return createApp({
@@ -82,6 +83,21 @@ const rows = async () =>
   (await pglite.query('SELECT * FROM public.inquiries ORDER BY created_at')).rows;
 
 describe('POST /api/inquiries persists to PostgreSQL', () => {
+  it('rolls back the inquiry when activity insertion fails', async () => {
+    await pglite.exec(
+      "ALTER TABLE public.inquiry_activities ADD CONSTRAINT fail_received CHECK (type <> 'received')",
+    );
+    try {
+      const res = await request(buildApp(db, { INQUIRY_DUPLICATE_WINDOW_MINUTES: '0' }))
+        .post('/api/inquiries')
+        .send(body());
+      expect(res.status).toBe(500);
+      expect(await rows()).toHaveLength(0);
+      expect((await pglite.query('SELECT * FROM public.inquiry_activities')).rows).toHaveLength(0);
+    } finally {
+      await pglite.exec('ALTER TABLE public.inquiry_activities DROP CONSTRAINT fail_received');
+    }
+  });
   it('stores a valid inquiry with status New and timestamps, and returns its id', async () => {
     const before = Date.now();
     const res = await request(app).post('/api/inquiries').send(body());
@@ -92,6 +108,8 @@ describe('POST /api/inquiries persists to PostgreSQL', () => {
 
     const stored = await rows();
     expect(stored).toHaveLength(1);
+    const events = await pglite.query('SELECT inquiry_id, type FROM public.inquiry_activities');
+    expect(events.rows).toEqual([{ inquiry_id: res.body.data.id, type: 'received' }]);
     const [row] = stored;
     expect(row).toMatchObject({
       id: res.body.data.id,
